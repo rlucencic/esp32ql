@@ -49,10 +49,11 @@ void ql_io_reset(void)
     ql_ser_reset();
 }
 
-#ifndef ESP_PLATFORM
+#if !defined(ESP_PLATFORM) && !defined(QL_WALL_CLOCK)
 /* The host runs far faster than real time: its clock counts the emulated
  * time from the moment it started (QL_TIME: a given start, seconds since
- * 1970), so DATE-timed programs (benchmarks) measure the QL, and runs repeat
+ * 1970), so DATE-timed programs (benchmarks) measure the QL, and runs repeat.
+ * QL_WALL_CLOCK (sdlql, the desktop's): the computer's clock, as the boards'.
  */
 static uint32_t host_start;
 

@@ -490,7 +490,8 @@ Memory 253, Floppy 313 (x 341, 626).
   1180 / 1500 (BASIC's data in the expansion RAM, which isn't contended:
   expanded QLs ran faster; core 1 71%, 100%). The host's clock counts
   emulated time (`QL_TIME` its start), so DATE-timed programs measure the
-  QL there too. The prompt comes later with the contention (the RAM
+  QL there too; `QL_WALL_CLOCK` (sdlql, the desktop's build) gives the
+  boards' clock instead (`io.c`). The prompt comes later with the contention (the RAM
   test): F1 at frame 250 with 128 KB, ~550 with 640 KB.
 - The keyboard test: `tools/keytest.bas` as a file named `boot`, packed
   with the web page's packer (`node -e` with `main/web/qlfiles.js`, or
