@@ -47,9 +47,12 @@ static int s_held;                      /* keys (not modifiers) down */
 static uint8_t s_events[64];
 static volatile uint32_t s_ev_head, s_ev_tail;
 
-/* Typed text */
-static char s_type[256];
-static volatile int s_type_pos, s_type_len;
+/* Typed text: ql_type() adds at s_type_in, the emulation types from
+ * s_type_out (counts that run on)
+ */
+#define TYPE_MAX 1024                   /* power of two */
+static char s_type[TYPE_MAX];
+static uint32_t s_type_in, s_type_out;
 static int s_type_wait;
 
 /* The parameter bits each command takes */
@@ -246,18 +249,17 @@ static const char shifted_chars[QL_KEYS] = {
 
 bool ql_type(const char *text)
 {
-    if (s_type_pos < s_type_len) {
-        return false;                   /* still typing the last one */
+    uint32_t in = s_type_in;
+    for (; *text && in - __atomic_load_n(&s_type_out, __ATOMIC_ACQUIRE) < TYPE_MAX; text++) {
+        s_type[in++ % TYPE_MAX] = *text;
     }
-    size_t n = strlen(text);
-    if (n >= sizeof(s_type)) {
-        n = sizeof(s_type) - 1;
-    }
-    s_type_len = 0;
-    memcpy(s_type, text, n);
-    s_type_pos = 0;
-    s_type_len = n;
-    return true;
+    __atomic_store_n(&s_type_in, in, __ATOMIC_RELEASE);
+    return *text == 0;
+}
+
+bool ql_typing(void)
+{
+    return __atomic_load_n(&s_type_in, __ATOMIC_ACQUIRE) != __atomic_load_n(&s_type_out, __ATOMIC_ACQUIRE);
 }
 
 /* Once a frame, in the emulation task */
@@ -280,8 +282,9 @@ void ql_ipc_frame(void)
             push_key(modifiers(), key);
         }
     }
-    if (s_type_pos < s_type_len && --s_type_wait <= 0 && s_fifo_n < FIFO) {
-        char c = s_type[s_type_pos++];
+    if (s_type_out != __atomic_load_n(&s_type_in, __ATOMIC_ACQUIRE) && --s_type_wait <= 0 && s_fifo_n < FIFO) {
+        char c = s_type[s_type_out % TYPE_MAX];
+        __atomic_store_n(&s_type_out, s_type_out + 1, __ATOMIC_RELEASE);
         for (int k = 0; k < QL_KEYS; k++) {
             if (plain_chars[k] == c) {
                 push_key(0, k);

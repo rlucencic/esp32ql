@@ -54,7 +54,7 @@ bash -c '. ~/.espressif/tools/activate_idf_v5.5.6.sh >/dev/null 2>&1; idf.py bui
 
 Console commands (`main/main.c`): `k <n>` tap key n (`ql.h`'s `QL_KEY_*`:
 57 F1, 59 F2, 48 ENTER, 54 SPACE), `K <n> 0|1`, `T <text>` (`\n` ENTER; a
-key every 3 frames), `R <rom> [memory] [floppy]` restart with ROM 0 JS /
+key every 3 frames, after what's still being typed), `R <rom> [memory] [floppy]` restart with ROM 0 JS /
 1 Minerva, memory 0 128 KB / 1 640 KB, floppy 0 none / 1 the Trump Card
 (only once the machine runs: on the setup screen tap the rows), `H 1|0`
 the key log (each keyboard key: its HID usage, the QL keys it becomes,

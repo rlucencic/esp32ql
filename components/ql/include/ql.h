@@ -75,8 +75,12 @@ enum {
 
 /* A key down or up (from any task) */
 void ql_key(int key, bool down);
-/* Type text (\n is ENTER) a key at a time; false while still typing */
+/* Type text (\n is ENTER) a key at a time, after what's still being typed;
+ * false if it didn't all fit (1024 characters waiting at most)
+ */
 bool ql_type(const char *text);
+/* Whether a key of typed text is still to come */
+bool ql_typing(void);
 
 /* ---- Sound ---- */
 void ql_audio_enable(bool on);
