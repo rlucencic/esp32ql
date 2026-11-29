@@ -361,9 +361,11 @@ void ql_mdv_counts(uint32_t *reads, uint32_t *writes)
  * put the files on wrote each block's file and block numbers but kept the
  * free block's checksum, or renamed the medium without the headers'
  * checksums; the vDrive works them out as it plays, QDOS rejects them
- * here. The data's own checksums stay as they are (a damaged block stays
- * damaged). The image changes in memory only, until the cartridge is
- * written to.
+ * here. Minerva 1.98's FORMAT leaves every free block's at $1000 (its
+ * ROM's constant, $43EE: the source's byte swap assembled with the low
+ * byte 0; harmless, a free block is found through the map). The data's
+ * own checksums stay as they are (a damaged block stays damaged). The
+ * image changes in memory only, until the cartridge is written to.
  */
 static int fix_checksums(uint8_t *img)
 {
@@ -449,7 +451,7 @@ bool ql_mdv_insert(int drive, const char *path)
     }
     int fixed = fix_checksums(dr->image);
     if (fixed) {
-        QL_LOGI("%s: %d header checksums put right (an image made for the vDrive?)", path, fixed);
+        QL_LOGI("%s: %d header checksums put right (a vDrive image's, or Minerva's free blocks)", path, fixed);
     }
     return true;
 }

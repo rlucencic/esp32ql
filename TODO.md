@@ -5,10 +5,7 @@ checked) and leaves this list.
 
 ## Next work
 
-2. **Cover QDOS media round trips across ROMs.** Use JS and Minerva with a
-   scratch MDV and a Trump Card floppy. Save a Psion document, eject and
-   remount, then reopen it after a reset. Capture the first failed device
-   command if behavior differs by ROM.
+Nothing at the moment: the deferred items below wait on a decision.
 
 ## Deferred expansion
 

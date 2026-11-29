@@ -89,6 +89,7 @@ Memory 253, Floppy 313 (x 341, 626).
 | `tools/mdvcheck.py` | A QLay image's slots, syncs and checksums, sector numbers, the map, the directory |
 | `tools/mdvtool.py` | `ls`, `add`: files onto a QDOS-formatted cartridge image (from zips with their QDOS headers: executables keep their type and data space; blocks spaced along the tape as QDOS spaces them) |
 | `tools/keytest.bas` | A keyboard test for the QL (SuperBASIC): 1 each key's code (INKEY$), 2 the keys held by name (KEYROW); saved as `boot` it starts itself |
+| `tools/roundtrip.py` | A Quill document's round trip on the host: media FORMATted under a ROM, saved to a cartridge and a Trump Card disk, ejected and put back, loaded, the reset, loaded again; the screen's line checked at each stage |
 | `tools/serstress.py` | SER1 and SER2 under load at once: the SuperBASIC echo program to type, the host's input streams and their check, the board test over TCP (a slow reader, a client that leaves and comes back), the counter a run writes to `mdv1_log` |
 | `tools/qlshot.py` | The screen of a board over WiFi (the debugger's memory reads), as a PNG in mode 4 or 8 |
 | `tools/ipc_beep.py` | beep.c against the IPC's own sound routine, run by a small 8049 interpreter from Venema's listing: `tools/ipc_beep.py ipc8049.txt [cases] [seed]` |
@@ -390,6 +391,16 @@ Memory 253, Floppy 313 (x 341, 626).
 - **A blank cartridge must read as gap**: with zeros as data records
   QDOS armed, never synced, and retried for ever (SuperBASIC never came);
   erased tape is gap all the way, so it gives up as with no cartridge.
+- **Minerva 1.98's FORMAT writes its free blocks' checksums with the low
+  byte 0** (2026-11-29): block header $1000 (JS $100C), data $0E00 (JS
+  $0E0F); its source swaps the bytes in a macro, but the ROM holds `move.l
+  #$FD000010,(a0)+` ($43EE) and `move.w #$000E` (the assembler that built
+  it read the expression otherwise). A real Minerva cartridge has them
+  so; nothing reads a free block's header (the map in sector 0 says what
+  is free), and our insert puts them right with the vDrive images'
+  (`fix_checksums()`: "235 header checksums put right"). Found with the
+  round trip; the drive had copied them faithfully.
+
 - **Danish Quill (2.24 DK) won't save on a JS ROM** ("Dette program kan
   kun køre på en dansk QL"): use the English 2.35 (`qui235m.zip`; the
   djw site's ready `quill.mdv` answered HTTP 500 on 2026-11-18).
@@ -486,11 +497,29 @@ Memory 253, Floppy 313 (x 341, 626).
   (`QL_KEYS` 60, 35) and a name to save, F3 then L (24) to load.
 - Floppies on the host: `head -c 737280 /dev/zero > blank.img`,
   `QL_TRUMP=roms/trumpcard.rom QL_RAM_KB=640 QL_FLP1=blank.img
-  QL_KEYS="600:57:1;603:57:0" QL_TYPE='800:FORMAT flp1_test\n'` (4000
-  frames: "1440/1440 sectors"; F1 after the 640 KB RAM test, frame ~550).
+  QL_KEYS="700:57:1;703:57:0" QL_TYPE='900:FORMAT flp1_test\n'` (4000
+  frames: "1440/1440 sectors"; F1 after the 640 KB RAM test: taken from
+  frame ~620, F1 at 600 is lost since the ZX8301's contention).
   `QL_FLP_LOG=1` prints each WD1772 command and the IDs a Write Track
   writes. Quill on a disk: `TK2_EXT`, `WCOPY mdv1_ TO flp1_`, `A`; its boot
   needs `FLP_USE mdv` first, or its line 8 as `EXEC_W flp1_quill`.
+- Media changed and the reset button mid-run: `QL_MEDIA=<frame>:<drive>:
+  [<file>]` (mdv1, mdv2, flp1, flp2; no file ejects, what was written
+  saved first), `QL_RESET=<frame>` (each `;`-separated).
+- A document's round trip (`tools/roundtrip.py <rom> <quill.mdv> <dir>`,
+  2026-11-29): a blank cartridge and disk FORMATted under the ROM (640 KB,
+  the Trump Card), then Quill (`LRUN mdv1_boot`: a disk without a boot in
+  FLP1_ boots nothing) writes a line to `mdv2_rt` and `flp1_rt` (after
+  each save Quill asks "Same document?": ENTER), both media ejected and
+  put back, a marker typed and each loaded (the marker gone), the reset,
+  Quill again (an empty document), each loaded again. The document's line
+  compared at every stage, both images holding the text: JS and Minerva
+  alike, every step right. On the Tab5 the same with each ROM (`R 0|1 1
+  1`, the drives emptied first, then Quill's cartridge, a blank cartridge
+  and disk through the web API, FORMATted there; the media ejected and
+  put back and the reset through the web API; the screen through
+  `qlshot.py`, its line checked as on the host; the images downloaded:
+  the text in both), 100-101% speed. The MaTouch: not run.
 - Original software (2026-11-18): Psion Quill, Abacus, Archive and Easel
   (the djw Psion page's `*m.zip`, packed with the page's packer: a
   cartridge and a disk each; on the disks the boot's `mdv1_` made

@@ -17,6 +17,10 @@
  *   QL_KEYS=<frame>:<key>:<0|1>[;...]  matrix keys down or up
  *   QL_KEY_LOG=1           the keys the IPC hands QDOS (and those lost)
  *   QL_MDV1, QL_MDV2       cartridge images (written: use copies)
+ *   QL_MEDIA=<frame>:<drive>:[<file>][;...]  a drive's medium changed then
+ *                          (mdv1, mdv2, flp1, flp2; no file: ejected, what
+ *                          was written saved first)
+ *   QL_RESET=<frame>[;...] the reset button then
  *   QL_TIME=<s>           the clock's start (seconds since 1970; it counts emulated time)
  *   QL_RTC_OFFSET=<s>      the clock's offset from the host's time (printed at the end)
  *   QL_TRUMP=<rom>         a Trump Card with that ROM (floppy disks, Toolkit 2)
@@ -135,6 +139,44 @@ static void keys_for_frame(uint32_t frame)
         unsigned f, key, down;
         if (sscanf(e, "%u:%u:%u", &f, &key, &down) == 3 && f == frame) {
             ql_key(key, down);
+        }
+        e = strchr(e, ';');
+        e = e ? e + 1 : NULL;
+    }
+}
+
+/* QL_MEDIA=<frame>:<drive>:[<file>];... and QL_RESET=<frame>;... */
+static void media_for_frame(uint32_t frame)
+{
+    const char *e = getenv("QL_MEDIA");
+    while (e && *e) {
+        unsigned f;
+        char drive[8], path[256] = "";
+        int n = 0;
+        if (sscanf(e, "%u:%7[a-z0-9]:%n", &f, drive, &n) == 2 && n && f == frame) {
+            size_t k = strcspn(e + n, ";");
+            snprintf(path, sizeof(path), "%.*s", (int)k, e + n);
+            int d = drive[3] - '1';
+            bool mdv = strncmp(drive, "mdv", 3) == 0, flp = strncmp(drive, "flp", 3) == 0;
+            if ((!mdv && !flp) || d < 0 || d > 1) {
+                fprintf(stderr, "QL_MEDIA: no drive %s\n", drive);
+            } else if (!path[0]) {
+                mdv ? ql_mdv_eject(d) : ql_flp_eject(d);
+                printf("frame %u: %s ejected\n", frame, drive);
+            } else if (!(mdv ? ql_mdv_insert(d, path) : ql_flp_insert(d, path))) {
+                fprintf(stderr, "frame %u: can't insert %s\n", frame, path);
+            } else {
+                printf("frame %u: %s into %s\n", frame, path, drive);
+            }
+        }
+        e = strchr(e, ';');
+        e = e ? e + 1 : NULL;
+    }
+    e = getenv("QL_RESET");
+    while (e && *e) {
+        if ((unsigned)atoi(e) == frame) {
+            ql_reset();
+            printf("frame %u: reset\n", frame);
         }
         e = strchr(e, ';');
         e = e ? e + 1 : NULL;
@@ -335,6 +377,7 @@ int main(int argc, char **argv)
             }
         }
         keys_for_frame(s_frame);
+        media_for_frame(s_frame);
         if (typed < types && s_frame >= type_frames[typed] && ql_type(texts[typed])) {
             typed++;
         }
