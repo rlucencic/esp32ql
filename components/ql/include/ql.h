@@ -113,7 +113,9 @@ void ql_flp_flush(void);
  *
  * What the QL sends (at its baud rate): ql_ser_take(); what it is to
  * receive: ql_ser_give() takes as many as fit (give the rest later), the
- * IPC passes them on as QDOS reads. Only while ql_ser_connect() says
+ * IPC passes them on as QDOS reads; none while QDOS hasn't the port open
+ * (the IPC isn't listening: the sender waits), and a reset loses what it
+ * held. Only while ql_ser_connect() says
  * something listens on the port is what the QL sends kept (else it is lost,
  * as on a port with nothing plugged in); a full queue holds the QL back
  * through the port's handshake line. Any task.

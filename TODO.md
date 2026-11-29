@@ -5,11 +5,6 @@ checked) and leaves this list.
 
 ## Next work
 
-1. **Stress SER1 and SER2 together.** Exercise `main/serial.c` on both boards
-   with simultaneous bidirectional transfers, a slow reader and a
-   disconnect/reconnect. Check byte order, isolate the two streams and verify
-   that a Microdrive operation still completes while both ports are active.
-
 2. **Cover QDOS media round trips across ROMs.** Use JS and Minerva with a
    scratch MDV and a Trump Card floppy. Save a Psion document, eject and
    remount, then reopen it after a reset. Capture the first failed device

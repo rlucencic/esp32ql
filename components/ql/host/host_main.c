@@ -24,6 +24,8 @@
  *   QL_WAV=<file>          the sound
  *   QL_SER1_IN, QL_SER1_OUT, QL_SER2_IN, QL_SER2_OUT=<file>  what the serial
  *                          ports receive (fed as the QL takes it) and send
+ *   QL_SER1_RATE, QL_SER2_RATE=<n>  a slow reader: n bytes a frame taken from
+ *                          the port (its queue fills, the handshake holds QDOS)
  *   QL_BEEP_EDGES=<8 bytes>[,r4,seed]  the beeper's edges for those INSO
  *                          bytes (machine cycles from the first) and exit
  *   QL_DUMP=<addr>:<len>[;...]  memory in hex at the end (QDOS's system
@@ -295,6 +297,7 @@ int main(int argc, char **argv)
     static uint8_t *ser_in[QL_SER_PORTS];
     static long ser_in_len[QL_SER_PORTS], ser_in_pos[QL_SER_PORTS];
     FILE *ser_out[QL_SER_PORTS] = { NULL, NULL };
+    int ser_rate[QL_SER_PORTS] = { 0, 0 };
     for (int p = 0; p < QL_SER_PORTS; p++) {
         char name[16];
         snprintf(name, sizeof(name), "QL_SER%d_IN", p + 1);
@@ -309,6 +312,8 @@ int main(int argc, char **argv)
         }
         snprintf(name, sizeof(name), "QL_SER%d_OUT", p + 1);
         ser_out[p] = getenv(name) ? fopen(getenv(name), "wb") : NULL;
+        snprintf(name, sizeof(name), "QL_SER%d_RATE", p + 1);
+        ser_rate[p] = getenv(name) ? atoi(getenv(name)) : 0;
         ql_ser_connect(p, ser_out[p] != NULL || ser_in[p] != NULL);
     }
 
@@ -319,9 +324,13 @@ int main(int argc, char **argv)
             }
             uint8_t buf[512];
             int n;
-            while ((n = ql_ser_take(p, buf, sizeof(buf))) > 0) {
+            int max = ser_rate[p] > 0 && ser_rate[p] < (int)sizeof(buf) ? ser_rate[p] : (int)sizeof(buf);
+            while ((n = ql_ser_take(p, buf, max)) > 0) {
                 if (ser_out[p]) {
                     fwrite(buf, 1, n, ser_out[p]);
+                }
+                if (ser_rate[p] > 0) {
+                    break;                  /* (that many a frame) */
                 }
             }
         }

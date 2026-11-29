@@ -89,6 +89,7 @@ Memory 253, Floppy 313 (x 341, 626).
 | `tools/mdvcheck.py` | A QLay image's slots, syncs and checksums, sector numbers, the map, the directory |
 | `tools/mdvtool.py` | `ls`, `add`: files onto a QDOS-formatted cartridge image (from zips with their QDOS headers: executables keep their type and data space; blocks spaced along the tape as QDOS spaces them) |
 | `tools/keytest.bas` | A keyboard test for the QL (SuperBASIC): 1 each key's code (INKEY$), 2 the keys held by name (KEYROW); saved as `boot` it starts itself |
+| `tools/serstress.py` | SER1 and SER2 under load at once: the SuperBASIC echo program to type, the host's input streams and their check, the board test over TCP (a slow reader, a client that leaves and comes back), the counter a run writes to `mdv1_log` |
 | `tools/qlshot.py` | The screen of a board over WiFi (the debugger's memory reads), as a PNG in mode 4 or 8 |
 | `tools/ipc_beep.py` | beep.c against the IPC's own sound routine, run by a small 8049 interpreter from Venema's listing: `tools/ipc_beep.py ipc8049.txt [cases] [seed]` |
 | `tools/qlfiles_test.js` | qlfiles.js's test: `node tools/qlfiles_test.js [out folder] [x.zip ...]`: zips packed as the page does, both images read back and compared |
@@ -263,13 +264,20 @@ Memory 253, Floppy 313 (x 341, 626).
   call): ~670 bytes a second at 9600 (the host; 873 at most). In
   Microdrive mode $18022 goes to the tape, in network mode nowhere.
   $18020 bits 4/5 (SER1's DTR, SER2's CTS) hold QDOS back while the
-  host's queue (4 KB a port) is nearly full (not tested: no client here
-  was slow enough). Receiving is the IPC's:
+  host's queue (4 KB a port) is nearly full (the host's slow reader,
+  `QL_SER2_RATE=1`: 24 KB echoed, none lost; with the line held at 0
+  bytes went missing at the full queue; the boards' TCP send buffer comes
+  first: 64 KB on the Tab5, 5760 bytes on the MaTouch, both in PSRAM).
+  Receiving is the IPC's:
   commands 2/3 open a port, 4/5 close it, 6/7 (RDS) hand over up to 23
   bytes (a count byte, then them), status bits 4/5 say a port has some;
   the bytes wait in a 4 KB queue a port and go as fast as QDOS asks,
   whatever BAUD says (a 5 KB program LOADed over SER1 in ~6 s on the
-  host). Nothing listening on a port (`ql_ser_connect()`): what the QL
+  host). Only while QDOS has the port open: before, the host keeps them
+  (the network holds the sender back, as the handshake would; they go
+  with a client that leaves), and a reset empties the queue (the IPC's
+  reset; since 2026-11-29: a test's bytes sent before the program opened
+  the ports reached its next run, after the reset). Nothing listening on a port (`ql_ser_connect()`): what the QL
   sends there is lost, as with nothing plugged in. QDOS's own ways: a `z`
   channel (`ser1z`) ends a received file at CTRL-Z and sends one as it
   closes (`LOAD ser1z` answers with $1A); the JS ROM sends a NUL through
@@ -281,7 +289,17 @@ Memory 253, Floppy 313 (x 341, 626).
   (`sdkconfig.defaults`). Checked: the host (both ports both ways, the 5
   KB program); the Tab5 on SER1 and the MaTouch on SER2 (2026-11-18): a
   `PRINT #3` line reached a PC client, a program sent from the PC loaded
-  (`LOAD ser1z`, `ser2z`) and ran, both at 100%.
+  (`LOAD ser1z`, `ser2z`) and ran, both at 100%. Both ports at once
+  (`tools/serstress.py`, 2026-11-29, the Tab5 with the JS ROM, the Trump
+  Card and 640 KB): a SuperBASIC loop echoing each port's bytes four times
+  to the same port, a counter written to `mdv1_log` every 2000; a PC client
+  sending SER1 letters and SER2 digits at once, SER2's reader stopped for
+  60 s, SER1's client gone for 5 s mid-stream and back with a new stream:
+  SER2 6000 of 6000 bytes back in order, SER1 1360 before it left, then
+  the old stream's last 15 still queued and the new stream whole, nothing
+  on the wrong port; the four Microdrive writes in between done (the
+  cartridge's `mdv1_log` read back: 4), 100% speed. The MaTouch built,
+  not run (not connected).
 - **The web page's machine card** (`status_rows()` in `main/main.c`,
   `ql_get_machine()`: plain copies, no side effects): System, ROM (flash
   or card, the Trump Card's), Memory (QDOS's system variables and RAMTOP),
@@ -348,6 +366,14 @@ Memory 253, Floppy 313 (x 341, 626).
   MaTouch the same Quill disk, a document saved (core 1 59%).
 
 ## Lessons
+
+- **A queue that outlives its session hands one test's bytes to the next**
+  (2026-11-29): the serial stress test typed its program while the QL
+  still sat at F1/F2 (the Trump Card's 640 KB RAM test runs first: F1
+  went too soon), and its client's 3500 bytes waited in the receive
+  queues; the reset didn't empty them, and the next run's program read
+  them first (the same streams: it looked like doubled data). The IPC
+  listens only to an open port and a reset clears it: so here now.
 
 - **Internal names need the `ql_` prefix**: the core's `mem_init()` linked
   against lwIP's of the same name on the board ("multiple definition").
@@ -524,7 +550,20 @@ Memory 253, Floppy 313 (x 341, 626).
   and the program sent from the PC once `LOAD ser1z` is typed: bytes that
   arrive while another channel on that port is open go to it (a test
   sent them during `OPEN #3,ser2`, `CLOSE #3` threw them away, and LOAD
-  waited for good; the UART's screenshot had taken 13 s).
+  waited for good; the UART's screenshot had taken 13 s). Bytes sent
+  before any channel opens the port wait for it now (`LOAD ser1z` with
+  `QL_SER1_IN` given from frame 0: the program loaded).
+- Both serial ports under load (`tools/serstress.py`): on the host,
+  `serstress.py streams <dir>`, a formatted cartridge in `QL_MDV1`, both
+  `QL_SERn_IN`/`_OUT`, F1 (`QL_KEYS="250:57:1;255:57:0"`), the program from
+  `serstress.py program` a line at a time from frame 1500 (`QL_TYPE`
+  takes 256 characters a piece; earlier the cartridge's boot attempt eats
+  the first line), 30000 frames, then `serstress.py check <dir>` and
+  `serstress.py log <cartridge>`; `QL_SER2_RATE=1` for a slow reader. On a
+  board: empty the drives, a formatted cartridge in MDV1_, reset, F1 after
+  the RAM test (~18 s with the Trump Card and 640 KB), the program through
+  `T` a line at a time, then `serstress.py board <ip> [pause s]`; the
+  cartridge downloaded after ejecting it for `log`.
 - The web page's packer: `node tools/qlfiles_test.js out qui235m.zip`
   writes `out/qui235m.mdv` and `.img` (to boot with `QL_MDV1`, `QL_FLP1`).
 - Microdrives on the boards: upload the image (`curl -T x.mdv

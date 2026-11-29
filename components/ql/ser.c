@@ -13,7 +13,10 @@
  * (RDS1, RDS2) hand over what it holds: a byte (bits 5-0 how many, up to
  * 23; bits 6-7 framing errors) and the bytes; the status (command 1) bits
  * 4/5 say a port has some. Here the bytes the host gives wait in a queue
- * per port, 23 at a time as QDOS asks (the IPC's buffer).
+ * per port, 23 at a time as QDOS asks (the IPC's buffer). The IPC listens
+ * only to a port QDOS has open: until then the host keeps what it would give
+ * (the network holds the sender back, as the handshake would), and a reset,
+ * the IPC's too, loses what it held.
  *
  * The host takes what the QL sent and gives what it should receive from
  * other tasks (single producer, single consumer queues). A port nobody
@@ -66,6 +69,9 @@ void ql_ser_reset(void)
     s_tx_irq = false;
     for (int p = 0; p < QL_SER_PORTS; p++) {
         s_open[p] = false;
+        if (s_in) {
+            s_in[p].tail = s_in[p].head;    /* (the IPC's: what it held is gone) */
+        }
     }
 }
 
@@ -165,8 +171,8 @@ int ql_ser_take(int port, uint8_t *buf, int max)
 
 int ql_ser_give(int port, const uint8_t *buf, int len)
 {
-    if (port < 0 || port >= QL_SER_PORTS || s_in == NULL) {
-        return 0;
+    if (port < 0 || port >= QL_SER_PORTS || s_in == NULL || !s_open[port]) {
+        return 0;                       /* (a port not open: the sender waits) */
     }
     ring_t *r = &s_in[port];
     int n = 0;
