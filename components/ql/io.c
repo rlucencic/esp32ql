@@ -66,9 +66,24 @@ static uint32_t now_seconds(void)
     return host_start + (uint32_t)(ql_clock() / QL_CPU_HZ);
 }
 #else
+/* The computer's local time as the QL counts it: it has no time zones, so
+ * the local date and time as seconds (until 2026-12-22 time(NULL), UTC: an
+ * hour behind in Central Europe, two in summer). Days from 1970 by Howard
+ * Hinnant's days_from_civil (no tm_gmtoff: Windows' C library hasn't it)
+ */
 static uint32_t now_seconds(void)
 {
-    return (uint32_t)time(NULL);
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    int y = tm.tm_year + 1900 - (tm.tm_mon < 2);
+    int m = tm.tm_mon + 1;
+    int era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned)(y - era * 400);
+    unsigned doy = (153u * (unsigned)(m > 2 ? m - 3 : m + 9) + 2) / 5 + (unsigned)tm.tm_mday - 1;
+    unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    int64_t days = (int64_t)era * 146097 + (int64_t)doe - 719468;
+    return (uint32_t)(days * 86400 + tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec);
 }
 #endif
 

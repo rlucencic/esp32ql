@@ -130,8 +130,9 @@ Memory 253, Floppy 313 (x 341, 626).
   after ~10 s; in dual-screen mode $18063 bit 7 shows the second screen
   ($28000). Checked on the host, the serial-then-Microdrive case and the
   clock also on the MaTouch.
-- **The clock**: $18000-$18003 read the host's time (seconds from 1961)
-  plus an offset; writing $18000 zeroes it, $18001 steps its bytes
+- **The clock**: $18000-$18003 read the host's local time (seconds from
+  1961; since 2026-12-22 by `localtime_r()`, it was UTC: the QL showed the
+  time an hour behind in CET; JS and Minerva checked) plus an offset; writing $18000 zeroes it, $18001 steps its bytes
   (SDATE, ADATE). `ql_rtc_offset()`: the board keeps the offset in NVS
   once it has stood for 2 s (SDATE steps it a byte at a time), and sets
   it again at each start (`keep_clock()` in main.c; the log says "the
