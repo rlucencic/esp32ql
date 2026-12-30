@@ -126,6 +126,7 @@ bool ql_init(const ql_config_t *config)
     ql.ram_size = config->ram_size;
     ql.ram_end = QL_RAM_BASE + config->ram_size;
     ql.trump_rom = config->trump_rom;
+    ql.qubide_rom = config->qubide_rom;
     ql_mem_init();
     ql_video_init();
     if (!ql_ser_init() || !ql_flp_init()) {

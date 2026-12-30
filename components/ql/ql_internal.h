@@ -41,6 +41,7 @@
 typedef struct {
     const uint8_t *rom;
     const uint8_t *trump_rom;       /* the Trump Card's, NULL without one */
+    const uint8_t *qubide_rom;      /* QubIDE ROM at $0C000, NULL without one */
     bool trump_rom_en;              /* its ROM showing at $C0000 too */
     uint8_t *ram;
     uint32_t ram_size, ram_end;     /* RAM is $20000 to ram_end */

@@ -141,6 +141,37 @@ static uint8_t status_top(uint64_t clock)
     return v;
 }
 
+static void (*s_net_tx)(uint8_t byte);
+static uint8_t s_net_rx[512];
+static int s_net_rx_head, s_net_rx_tail, s_net_rx_bit;
+
+void ql_net_tx(void (*fn)(uint8_t byte))
+{
+    s_net_tx = fn;
+}
+
+void ql_net_rx(uint8_t byte)
+{
+    int next = (s_net_rx_head + 1) & 511;
+    if (next != s_net_rx_tail) {
+        s_net_rx[s_net_rx_head] = byte;
+        s_net_rx_head = next;
+    }
+}
+
+static uint8_t net_rx_bit(void)
+{
+    if (s_net_rx_tail == s_net_rx_head) {
+        return 0;                       /* idle low */
+    }
+    uint8_t bit = (s_net_rx[s_net_rx_tail] >> s_net_rx_bit) & 1;
+    if (++s_net_rx_bit >= 8) {
+        s_net_rx_bit = 0;
+        s_net_rx_tail = (s_net_rx_tail + 1) & 511;
+    }
+    return bit;
+}
+
 uint8_t ql_io_read8(uint32_t a)
 {
     uint8_t v = 0;
@@ -150,7 +181,7 @@ uint8_t ql_io_read8(uint32_t a)
         break;
     case 0x18020: {
         uint64_t clock = ql_clock();
-        v = (ql_ipc_bit() << 7) | ql_mdv_status(clock) | ql_ser_handshake();
+        v = (ql_ipc_bit() << 7) | ql_mdv_status(clock) | ql_ser_handshake() | net_rx_bit();
         if ((s_tmode & 0x10) == 0 && ql_ser_busy(clock)) {
             v |= 0x02;                          /* TXFL: a serial byte going out */
         }
@@ -209,7 +240,9 @@ void ql_io_write8(uint32_t a, uint8_t v)
             ql_mdv_write(v, ql_clock());        /* microdrive mode */
         } else if ((s_tmode & 0x10) == 0) {
             ql_ser_send(s_tmode, v, ql_clock());    /* SER1, SER2 */
-        }                                       /* (the network: not here) */
+        } else if (s_net_tx) {
+            s_net_tx(v);                        /* QL Network (NET1_) */
+        }
         break;
     case 0x18063:
         ql_video_write_mode(v);

@@ -32,6 +32,7 @@
 #define QL_SER_PORTS            2
 #define QL_FLP_IMAGE_SIZE       (80 * 2 * 9 * 512)  /* a 720 KB disk */
 #define QL_TRUMP_ROM_SIZE       (32 * 1024)
+#define QL_QUBIDE_ROM_SIZE      (16 * 1024)
 
 typedef struct {
     const uint8_t *rom;         /* QL_ROM_SIZE bytes */
@@ -45,6 +46,8 @@ typedef struct {
      * disk interface and Toolkit 2; NULL: no disk interface
      */
     const uint8_t *trump_rom;
+    /* QubIDE hard-disk interface ROM (QL_QUBIDE_ROM_SIZE bytes at $0C000); NULL: none */
+    const uint8_t *qubide_rom;
 } ql_config_t;
 
 bool ql_init(const ql_config_t *config);
@@ -108,6 +111,17 @@ bool ql_flp_write_protected(int drive);
 bool ql_flp_create(const char *path);       /* a blank 720 KB disk, for FORMAT */
 bool ql_flp_dirty(void);
 void ql_flp_flush(void);
+
+/* ---- QubIDE hard disk (WIN1_, raw sector image .WIN / .HDF) ---- */
+bool ql_hd_insert(const char *path);
+void ql_hd_eject(void);
+const char *ql_hd_path(void);
+bool ql_hd_write_protected(void);
+bool ql_hd_create(const char *path, uint32_t bytes);
+
+/* ---- QL Network (NET1_): ZX8302 network port ---- */
+void ql_net_tx(void (*fn)(uint8_t byte));
+void ql_net_rx(uint8_t byte);
 
 /* ---- Serial ports: SER1 (0) and SER2 (1) ----
  *
